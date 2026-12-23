@@ -1,8 +1,18 @@
 # A Controlled Experimental Methodology for Evaluating LLM-Based Vulnerability Repair Using Cascaded Program Analysis Context
 
-Code, data and archived outputs for manuscript jcp-4438912 by Rohini Murugesan, Sanjai K C K, Ashwin Kathirvel, Rishab Nair, Anand R Nair, Sumit Kumar Gautam, Vibhanshu Dhote and M Sethumadhavan (TIFAC-CORE in Cyber Security, Amrita Vishwa Vidyapeetham; LG Soft India).
+[![DOI](https://img.shields.io/badge/DOI-10.3390%2Fjcp6060198-blue)](https://doi.org/10.3390/jcp6060198)
+[![Code license: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE)
+[![Data license: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-lightgrey)](LICENSE-DATA)
 
-Everything below is taken from the files in this repository and from the manuscript. Where the two differ, or where a step is not automated, the [Reproduction notes](#10-reproduction-notes) say so.
+Code, data and archived outputs for the paper published in the *Journal of Cybersecurity and Privacy* (MDPI), 2026, 6(6), 198.
+
+**Paper (open access):** [doi.org/10.3390/jcp6060198](https://doi.org/10.3390/jcp6060198) · published 9 November 2026 · [how to cite](#11-citation-and-license)
+
+**Authors:** Rohini Murugesan¹\*, Sanjai Kommina Chandrasekaran Kirubaa¹, Ashwin Kathirvel¹, Rishab Nair¹, Anand R. Nair¹, Sumit Kumar Gautam², Vibhanshu Dhote² and M. Sethumadhavan¹
+
+¹ TIFAC-CORE in Cyber Security, Amrita School of Engineering, Amrita Vishwa Vidyapeetham, Coimbatore, India · ² LG Soft India, Bengaluru, India · \* Corresponding author
+
+Everything below is taken from the files in this repository and from the published paper. Table and section numbers refer to the published version. Where the two differ, or where a step is not automated, the [Reproduction notes](#10-reproduction-notes) say so.
 
 ## Contents
 
@@ -21,7 +31,7 @@ Everything below is taken from the files in this repository and from the manuscr
 
 ## 1. Overview
 
-The study asks one question (RQ1 in the manuscript): within a defined experimental setting, how do the repair outcomes of a fixed LLM vary across different program-analysis context configurations?
+The study asks one question (RQ1 in the paper): within a defined experimental setting, how do the repair outcomes of a fixed LLM vary across different program-analysis context configurations?
 
 To answer it, the same model, `Qwen/Qwen2.5-14B-Instruct`, is asked to repair the same vulnerable files while the context in the prompt is made progressively richer. Cases the model fails to fix at one level are escalated to the next (a cascade). The repository holds two evaluation arms:
 
@@ -32,15 +42,22 @@ To answer it, the same model, `Qwen/Qwen2.5-14B-Instruct`, is asked to repair th
 
 Each generated patch is classified into one of three mutually exclusive outcomes: **CFR** (correct fix), **PIR** (plausible but incorrect) or **IFR** (invalid fix).
 
-Results reported in the manuscript:
+Main results:
 
 | Arm | Result |
 |---|---|
-| Juliet cascade | L0 fixes 54 of 100. Cumulative Fix Rate is 90% after L1, 93% after L2 and 93% after L3. |
+| Juliet cascade | L0 fixes 54 of 100. L1 recovers 36 of the 46 failures, L2 recovers 3 of the remaining 10, and L3 recovers none of the last 7, so the cumulative total is 90, 93 and 93 of 100. |
 | Juliet common pool (the 46 cases L0 failed) | L1 fixes 36 (78.3%), L2 fixes 29 (63.0%), L3 fixes 32 (69.6%). |
 | DVWA | 39 of 53 files (73.6%) are repaired under independent validation. The automated classification that drove the cascade recorded 52 of 53 (98.1%). |
 
-The manuscript presents these as observations for one model, one bounded sample and one validation procedure. They are not claimed to generalise to other LLMs, datasets or production software.
+What the paper concludes from them:
+
+- **Static-analysis findings helped most on Juliet.** On the shared 46-case pool, L1 repaired more cases than either configuration that used CPG slices. Adding CPG slices did not raise the repair rate in this setup.
+- **Many acceptances rest on static evidence only.** 24 of the 36 patches accepted at L1 were confirmed by the Flawfinder rescan alone, with no runtime confirmation.
+- **Automated labels overstated success on DVWA.** 13 of the 52 automated CFR labels did not survive independent validation.
+- **Repair guidance mattered more than runtime findings in a small ablation.** On the three Open Redirect cases, guidance alone repaired two and runtime findings alone repaired none. The paper treats this as preliminary.
+
+The paper presents these as observations for one model, one bounded sample and one validation procedure. They are not claimed to generalise to other LLMs, datasets or production software.
 
 ## 2. Methodology
 
@@ -48,7 +65,7 @@ The manuscript presents these as observations for one model, one bounded sample 
 
 All cases start at L0. A case classified CFR is marked resolved; every other case (PIR or IFR) forms the failure pool passed to the next level. The model, the decoding settings and the evaluation harness stay fixed; only the context in the prompt changes.
 
-Because each cascade level sees a smaller and harder pool than the one before, the manuscript also runs a **common-pool comparison**: L1, L2 and L3 are each evaluated independently on the same 46 cases that L0 failed, so the three configurations share one denominator.
+Because each cascade level sees a smaller and harder pool than the one before, the paper also runs a **common-pool comparison**: L1, L2 and L3 are each evaluated independently on the same 46 cases that L0 failed, so the three configurations share one denominator.
 
 ### 2.2 Repair model and inference settings
 
@@ -82,12 +99,12 @@ Findings are not filtered, ranked or capped. If the scanner reports nothing, the
 
 **L2.** Context generation has two steps.
 
-1. *Query generation* (`L2_CPG_Generation.ipynb`). `QCRI/LLMxCPG-Q`, described in the manuscript as a fine-tuned Qwen2.5-Coder-32B-Instruct, is loaded in 8-bit with `bfloat16`. For each source file it receives an instruction to write Joern CPGQL queries whose last query uses `reachableByFlows`, and to return a JSON object with a `queries` field. The input is truncated to 2048 tokens and generation is greedy with `max_new_tokens=512`. The first brace-delimited block in the output is extracted with a regular expression. If none is found the file is marked `ERROR_NO_JSON_FOUND` and skipped.
+1. *Query generation* (`L2_CPG_Generation.ipynb`). `QCRI/LLMxCPG-Q`, described in the paper as a fine-tuned Qwen2.5-Coder-32B-Instruct, is loaded in 8-bit with `bfloat16`. For each source file it receives an instruction to write Joern CPGQL queries whose last query uses `reachableByFlows`, and to return a JSON object with a `queries` field. The input is truncated to 2048 tokens and generation is greedy with `max_new_tokens=512`. The first brace-delimited block in the output is extracted with a regular expression. If none is found the file is marked `ERROR_NO_JSON_FOUND` and skipped.
 2. *Slice extraction* (`joernscript.py`). The script runs `joern-parse` to build the CPG, normalizes the queries (drops a trailing `.l` or `.toList`, removes `.codeExact(...)` filters, rewrites dotted call names to their bare name), runs the final flow query in a generated Joern script, and parses the pretty-printed flow tables into JSON. Each flow node keeps `nodeType`, `tracked`, `line`, `method` and `file`. Adjacent and duplicate nodes are compacted and identical flows are removed. A later notebook cell deletes the `source_file` and `cpg_path` keys from each snippet.
 
 `build_l2_prompt()` then gives the repair model the source inside `<source_code>` tags and the snippet inside `<cpg_snippet>` tags, with instructions to trace source to sink in the graph, map the path back to source lines, check for sanitization or bounds checking, and fix the code without removing Juliet preprocessor directives such as `#ifdef INCLUDEMAIN`.
 
-The manuscript states that when LLMxCPG-Q generates no query, no slice is produced and the case is recorded as IFR while staying in the denominator.
+The paper states that when LLMxCPG-Q generates no query, no slice is produced and the case is recorded as IFR while staying in the denominator.
 
 **L3.** `build_l3_prompt()` supplies three blocks: `<source_code>`, `<cpg_snippet>` and `<static_analysis_report>`. The prompt tells the model to treat the CPG analysis as primary and the Flawfinder report as supplementary confirmation. Flawfinder is run directly on the original source at generation time and formatted as `Line <n>: [<name>]  Risk Level <level>  (<CWEs>)`.
 
@@ -105,7 +122,7 @@ The notebook loads the low, medium and high variants of 18 DVWA modules (54 file
 
 Static findings come from Semgrep with the `p/php`, `p/owasp-top-ten` and `p/javascript` rulesets. Dynamic findings come from ffuf, OWASP ZAP and Nuclei run against DVWA in Docker at security level low. CELL 5 of the notebook indexes the ZAP and ffuf entries of the DAST report by module, and these are what the L2 prompt contains. Because the index is per module, the three security-level variants of a module receive the same runtime evidence. The application-context blocks (`VULN_FRONTEND_CONTEXT`) and repair-guidance blocks (`VULN_L2_HINTS`) are defined in CELL 2 of the notebook.
 
-After the cascade, the automated labels are checked against four independent oracles (manual review, exploit replay, a behavioural smoke test, and a target-weakness check), and a small ablation on the three Open Redirect cases separates the effect of DAST evidence from the effect of repair guidance. Full detail is in [`DVWA/README.md`](DVWA/README.md) and Section 6 of the manuscript.
+After the cascade, the automated labels are checked against four independent oracles (manual review, exploit replay, a behavioural smoke test, and a target-weakness check), and a small ablation on the three Open Redirect cases separates the effect of DAST evidence from the effect of repair guidance. Full detail is in [`DVWA/README.md`](DVWA/README.md) and Section 6 of the paper.
 
 ## 3. Repository structure
 
@@ -137,6 +154,7 @@ cascade-methodology-codes/
 │   ├── dvwa_automated_pipeline.ipynb    Prompts, generation, classification, validation, export
 │   ├── DVWA_arm/                        SAST and DAST scanning framework, DVWA source, validation harnesses
 │   └── dasttt/                          Notebook inputs and archived outputs
+├── juliet_case_manifest.csv             The 100 Juliet cases, with CWE, variants and path
 ├── generate_sankey.py                   Sankey diagrams of the cascade
 ├── VERSIONS.md                          Tool, library, dataset and runtime versions
 ├── LICENSE                              MIT (code)
@@ -148,7 +166,7 @@ cascade-methodology-codes/
 
 ### `Juliet C C++ 100 Selected Cases/`
 
-The 100 vulnerable source files used in the Juliet arm: 65 `.c` and 35 `.cpp`, one folder per CWE class. The folder name supplies the known CWE for each case (the loaders take the digits after `CWE`). The manuscript describes the sample as purposive rather than random, selected before any repair output was generated.
+The 100 vulnerable source files used in the Juliet arm: 65 `.c` and 35 `.cpp`, one folder per CWE class. The folder name supplies the known CWE for each case (the loaders take the digits after `CWE`). The paper describes the sample as purposive rather than random, selected before any repair output was generated.
 
 ### `L0/`
 
@@ -188,14 +206,15 @@ The 100 vulnerable source files used in the Juliet arm: 65 `.c` and 35 `.cpp`, o
 
 ### Root files
 
+- `juliet_case_manifest.csv` lists the 100 Juliet cases: file name, CWE, functional and flow variant, whether the case is runtime-testable (52 yes, 48 no), and its path in this repository. It was added after the `v1.0` tag.
 - `generate_sankey.py` draws the cascade Sankey diagrams from CSV edge lists.
-- `VERSIONS.md` records the versions used in the study and corresponds to Table A24 of the manuscript.
+- `VERSIONS.md` records the versions used in the study and corresponds to Table A1 of the paper.
 
 ## 5. Prerequisites and dependencies
 
 ### Hardware and accounts
 
-- A GPU runtime. `VERSIONS.md` records an NVIDIA A100 40 GB for the repair model and an NVIDIA H100 for LLMxCPG-Q. The manuscript notes that the fp16 model needs about 28 GB of VRAM and that 4-bit quantization was used to leave headroom for the longer L2 and L3 prompts.
+- A GPU runtime. `VERSIONS.md` records an NVIDIA A100 40 GB for the repair model and an NVIDIA H100 for LLMxCPG-Q. The paper notes that the fp16 model needs about 28 GB of VRAM and that 4-bit quantization was used to leave headroom for the longer L2 and L3 prompts.
 - Google Colab and Google Drive. The notebooks were written for Colab: they call `google.colab.drive.mount()` and read and write under `/content/drive/MyDrive/`.
 - Access to the Hugging Face Hub to download `Qwen/Qwen2.5-14B-Instruct` and `QCRI/LLMxCPG-Q`.
 
@@ -459,7 +478,7 @@ The original file is also compiled and run for the runtime-testable classes, and
 
 Each result stores `outcome`, `reason`, `compile_ok`, `runs_ok`, `harness_reliable`, `baseline_crashes`, `known_resolved`, `orig_cwes`, `fix_cwes` and `new_cwes`.
 
-The manuscript reports that 52 of the 100 cases fall in the five runtime-testable classes and 48 in the four classes decided by the Flawfinder rescan alone.
+The paper reports that 52 of the 100 cases fall in the five runtime-testable classes and 48 in the four classes decided by the Flawfinder rescan alone.
 
 ### 8.2 DVWA arm
 
@@ -504,21 +523,21 @@ The evaluation cell of each notebook loops over the cases, calls `classify()` an
 
 - Each percentage is `round(100 * count / total_cases, 1)`.
 - `cases` holds the per-case record described in section 8.1.
-- The cell prints a per-CWE breakdown (N, CFR, PIR and IFR for each CWE folder), the same columns as the per-CWE tables in the manuscript (Tables 2 to 8).
+- The cell prints a per-CWE breakdown (N, CFR, PIR and IFR for each CWE folder), the same columns as the per-CWE tables in the paper (Tables 3 to 9).
 - The failure pool is every case whose outcome is not CFR. It is written as `l1_failure_pool.json`, `l2_failure_pool.json` or `l3_failure_pool.json`.
 - `prompt_type` is `raw_code_only`, `raw_code_plus_normalized_sast`, `code_plus_cpg` or `code_plus_sast_plus_cpg`.
 
-The study-level metrics are defined in Section 3.3 of the manuscript and are computed from these per-level counts:
+The study-level metrics are defined in Section 3.3 of the paper and are computed from these per-level counts:
 
-| Metric | Definition | Example from the manuscript |
+| Metric | Definition | Example from the paper |
 |---|---|---|
 | Baseline Correct Fix Rate | CFR at L0 divided by the cases evaluated at L0 | 54 / 100 = 54.0% |
 | Recovery Rate | CFR at a level divided by the failures of the previous level that entered it. This is the `CFR_pct` the notebook prints for L1 and above. | L1: 36 / 46 = 78.3% |
 | Cumulative Fix Rate | All cases fixed up to a level divided by the original sample | After L1: (54 + 36) / 100 = 90.0% |
 
-The Recovery Rate has a different denominator at every level, so the manuscript uses the common-pool comparison, not the Recovery Rate, to compare context configurations.
+The Recovery Rate has a different denominator at every level, so the paper uses the common-pool comparison, not the Recovery Rate, to compare context configurations.
 
-Two further analyses in the manuscript use the same counts. The split between runtime-verified and static-rescan-only acceptances (Table 9) corresponds to the `harness_reliable` field of the per-case record. The Wilson 95% confidence intervals for the Juliet proportions (Table 23) are reproduced by the `wilson()` function in CELL 23 of the DVWA notebook when it is given the Juliet counts, for example `wilson(54, 100)` gives [44.3, 63.4]. No cell in the Juliet notebooks computes the Cumulative Fix Rate, the evidential split or the confidence intervals.
+Two further analyses in the paper use the same counts. The split between runtime-verified and static-rescan-only acceptances (Table 10) corresponds to the `harness_reliable` field of the per-case record. The Wilson 95% confidence intervals for the Juliet proportions (Table 24) are reproduced by the `wilson()` function in CELL 23 of the DVWA notebook when it is given the Juliet counts, for example `wilson(54, 100)` gives [44.3, 63.4]. No cell in the Juliet notebooks computes the Cumulative Fix Rate, the evidential split or the confidence intervals.
 
 ### 9.2 DVWA arm
 
@@ -547,7 +566,7 @@ In the `*_results_validated.json` files only `cases` is corrected; the `summary`
 
 CELL 24 attributes every label to the oracle that decided it. For the 39 validated correct fixes the archived `oracle_provenance.csv` gives 20 exploit replay, 1 manual review, 7 structural verifier whose property was not given to the model, and 11 structural verifier whose property was also in the prompt. The last group records conformance to a specified repair pattern, not independent evidence of repair.
 
-A table mapping each DVWA table and figure in the manuscript to the cell or file that produces it is in [`DVWA/README.md`](DVWA/README.md).
+A table mapping each DVWA table and figure to the cell or file that produces it is in [`DVWA/README.md`](DVWA/README.md). It uses the pre-publication table numbers; in the published paper each of those tables is numbered one higher (its Table 14 is the paper's Table 15).
 
 ### 9.3 Figures
 
@@ -560,19 +579,34 @@ These points come from reading the committed files and affect anyone re-running 
 - **Paths are specific to the original Drive layout.** `REPO_ROOT` is `/content/drive/MyDrive/` in every Juliet notebook, the L2 repair notebook leaves `DATASET_DIR` and `CPG_DIR` empty, and the CPG-generation notebook uses the placeholder `"/content."`. Set them before running.
 - **Hand-off between levels is manual.** Each notebook writes a failure-pool JSON, but no cell copies the failed sources into the next level's input folder or arranges the CPG snippets into CWE folders.
 - **One committed file is skipped by the loaders.** Every loader drops files whose name contains `w32`, `_winsock` or `_win32`. `CWE36_Absolute_Path_Traversal__wchar_t_listen_socket_w32CreateFile_42.cpp` matches, so the loaders read 99 of the 100 committed files.
-- **Saved cell outputs are not the reported runs.** The outputs stored in the Juliet notebooks come from other runs and do not match the manuscript tables: `L0.ipynb` shows 87 cases loaded after skipping 13 Windows-only variants and a 41-case failure pool; `L2_fix.ipynb` shows 7 cases; `L3.ipynb` shows 6. The manuscript reports 100 cases and a 46-case pool at L0, 10 cases at L2 and 7 at L3.
+- **Saved cell outputs are not the reported runs.** The outputs stored in the Juliet notebooks come from other runs and do not match the paper tables: `L0.ipynb` shows 87 cases loaded after skipping 13 Windows-only variants and a 41-case failure pool; `L2_fix.ipynb` shows 7 cases; `L3.ipynb` shows 6. The paper reports 100 cases and a 46-case pool at L0, 10 cases at L2 and 7 at L3.
 - **Juliet outputs are not in the repository.** The generated patches, result JSONs, SAST records, CPG snippets and Sankey CSVs of the Juliet arm are written to Google Drive at run time and are not committed. The DVWA arm's patches and results are committed under `DVWA/dasttt/`.
-- **A case with no CPG snippet is not marked IFR by the code.** The manuscript records such cases as IFR. The L2 and L3 loaders instead substitute `{}` for a missing snippet and classify whatever patch results.
+- **A case with no CPG snippet is not marked IFR by the code.** The paper records such cases as IFR. The L2 and L3 loaders instead substitute `{}` for a missing snippet and classify whatever patch results.
 - **Tool versions are not pinned in the notebooks.** `pip install` calls carry no versions, no model revision is passed to `from_pretrained`, and Joern is installed from the latest release. `VERSIONS.md` records what was used.
 - **Regenerated patches may differ.** Decoding is greedy, but the model runs in 4-bit quantization, and small numerical differences between GPUs, drivers and library versions can change a token. For the DVWA arm the archived patches are the reference artifact.
 
 ## 11. Citation and license
 
-If you use this repository, please cite the manuscript:
+If you use this repository, please cite the paper:
 
-> Rohini Murugesan, Sanjai K C K, Ashwin Kathirvel, Rishab Nair, Anand R Nair, Sumit Kumar Gautam, Vibhanshu Dhote and M Sethumadhavan. "A Controlled Experimental Methodology for Evaluating LLM-Based Vulnerability Repair Using Cascaded Program Analysis Context." Manuscript jcp-4438912.
+> Murugesan, R.; Kommina Chandrasekaran Kirubaa, S.; Kathirvel, A.; Nair, R.; Nair, A.R.; Gautam, S.K.; Dhote, V.; Sethumadhavan, M. A Controlled Experimental Methodology for Evaluating LLM-Based Vulnerability Repair Using Cascaded Program Analysis Context. *J. Cybersecur. Priv.* **2026**, *6*(6), 198. https://doi.org/10.3390/jcp6060198
 
-The code in this repository is released under the MIT License (see [`LICENSE`](LICENSE)). The DVWA application source under `DVWA/DVWA_arm/DVWA/` carries its own licence file, `COPYING.txt`.
+```bibtex
+@article{murugesan2026cascade,
+  author  = {Murugesan, Rohini and Kommina Chandrasekaran Kirubaa, Sanjai and Kathirvel, Ashwin and Nair, Rishab and Nair, Anand R. and Gautam, Sumit Kumar and Dhote, Vibhanshu and Sethumadhavan, M.},
+  title   = {A Controlled Experimental Methodology for Evaluating {LLM}-Based Vulnerability Repair Using Cascaded Program Analysis Context},
+  journal = {Journal of Cybersecurity and Privacy},
+  year    = {2026},
+  volume  = {6},
+  number  = {6},
+  pages   = {198},
+  doi     = {10.3390/jcp6060198}
+}
+```
+
+The work was a joint research collaboration between LG Soft India and Amrita Vishwa Vidyapeetham.
+
+The paper is open access under a Creative Commons Attribution (CC BY) license. The code in this repository is released under the MIT License (see [`LICENSE`](LICENSE)). The DVWA application source under `DVWA/DVWA_arm/DVWA/` carries its own licence file, `COPYING.txt`.
 
 Manifests and experimental results authored for this project are licensed under the Creative Commons Attribution 4.0 International license (CC BY 4.0); see [`LICENSE-DATA`](LICENSE-DATA). Third-party source code, datasets and bundled dependencies retain their original licenses and notices.
 
